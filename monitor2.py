@@ -77,6 +77,25 @@ CATEGORIES = {
     "📌 حدث مهم": [
         "stock split", "uplist", "regains compliance", "regained compliance",
         "special dividend", "share buyback", "stock repurchase", "share repurchase"],
+    "🤖 ذكاء اصطناعي": [
+        "ai partnership", "ai agreement", "ai contract", "ai collaboration",
+        "ai data center", "ai infrastructure", "ai supply", "ai deployment",
+        "ai order", "ai purchase", "ai licensing", "ai license",
+        "artificial intelligence partnership", "artificial intelligence agreement",
+        "artificial intelligence contract", "artificial intelligence collaboration",
+        "agentic ai", "generative ai partnership", "generative ai agreement",
+        "partnership with nvidia", "collaboration with nvidia", "nvidia inception",
+        "nvidia partner", "partnership with openai", "partnership with microsoft",
+        "partnership with google", "partnership with amazon", "gpu cluster",
+        "gpu supply", "gpu agreement", "launches ai", "unveils ai"],
+    "🤝 شراكة/عقد تجاري": [
+        "strategic partnership", "strategic collaboration", "supply agreement",
+        "master services agreement", "exclusive license", "exclusive licensing",
+        "licensing agreement", "license agreement", "distribution agreement",
+        "commercial agreement", "multi-year agreement", "binding agreement",
+        "definitive supply", "signs agreement", "enters into agreement",
+        "secures order", "secures contract", "receives order",
+        "receives purchase order", "framework agreement", "offtake agreement"],
 }
 # كلمات قصيرة نطابقها كاملة فقط (عشان nasa ما تلقط nasal)
 STRICT = {"nasa", "army", "navy", "idiq", "sbir"}
@@ -163,7 +182,17 @@ def is_junk(sym, name=""):
         return True
     return bool(JUNK_NAME.search(name or ""))
 
+SPAM_RE = re.compile(
+    r"class action|investigat|shareholder alert|equity alert|investor alert|"
+    r"securities fraud|securities litigation|law firm|law offices|attorney|"
+    r"fair deal|fair to shareholders|fiduciary|lawsuit|lost money|"
+    r"halper sadeh|rosen law|pomerantz|monteverde|levi & korsinsky|ademi|"
+    r"bragar|kahn swick|faruqi|schall|gross law|johnson fistel|"
+    r"encourages .{0,40}investors|reminds .{0,40}investors", re.I)
+
 def categorize(text):
+    if SPAM_RE.search(text):      # إعلانات مكاتب المحاماة ما تهمنا
+        return None
     for cat, pat in PATTERNS.items():
         if pat.search(text):
             return cat
