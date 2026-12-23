@@ -17,6 +17,9 @@ STATE_FILE = "seen2.json"
 ET = ZoneInfo("America/New_York")
 
 # ======================= الإعدادات (عدّل هنا) =======================
+# --- كتم التحذيرات (إفلاس / طرح أسهم / تجزئة عكسية) ---
+MUTE_WARNINGS = True       # True = ما يرسل تحذيرات الإفلاس والطرح. False = يرسلها
+
 # --- ارتفاع الأسهم أثناء السوق ---
 EARLY_LEVEL = 8            # تنبيه مبكر يبدأ من هذي النسبة (حط 0 لتعطيله)
 EARLY_MIN_RVOL = 3.0       # التنبيه المبكر يحتاج حجم نسبي أعلى
@@ -35,8 +38,8 @@ EXT_MIN_DOLLAR_VOLUME = 150_000
 MAX_EXT_SYMBOLS = 25
 
 # --- الأخبار ---
-MAX_NEWS_PER_RUN = 15
-MAX_PRICE_LOOKUPS = 10     # كم سهم نفحص سعره لكل تشغيل
+MAX_NEWS_PER_RUN = 40      # التشغيل صار كل ساعة، فرفعنا السقف
+MAX_PRICE_LOOKUPS = 20     # كم سهم نفحص سعره لكل تشغيل
 NOT_MOVED_PCT = 5          # تحت هذي النسبة نعتبر السهم "لسا ما تحرك"
 STALE_MINUTES = 90         # لو آخر سعر أقدم من كذا نعتبر السوق مسكر
 
@@ -126,19 +129,23 @@ def send(text):
     time.sleep(0.4)
 
 # ------------------------- الحالة -------------------------
+# seen   : مفاتيح التنبيهات (ارتفاعات وغيرها) + مفاتيح الأخبار القديمة
+# recent : الأخبار الجديدة (الرابط + العنوان) مع وقتها، وتنحذف بعد 72 ساعة
 def load_state():
     try:
         d = json.load(open(STATE_FILE))
         if isinstance(d, list):
             d = {"seen": d}
-        return {"seen": set(d.get("seen", [])), "news": d.get("news", {})}
+        return {"seen": set(d.get("seen", [])), "news": d.get("news", {}),
+                "recent": d.get("recent", {})}
     except Exception:
-        return {"seen": set(), "news": {}}
+        return {"seen": set(), "news": {}, "recent": {}}
 
 def save_state(st):
     cutoff = time.time() - 72 * 3600
     news = {k: v for k, v in st["news"].items() if v.get("ts", 0) >= cutoff}
-    json.dump({"seen": sorted(st["seen"])[-8000:], "news": news},
+    recent = {k: v for k, v in st["recent"].items() if v >= cutoff}
+    json.dump({"seen": sorted(st["seen"])[-8000:], "news": news, "recent": recent},
               open(STATE_FILE, "w"), ensure_ascii=False)
 
 # ------------------------- أدوات -------------------------
@@ -165,6 +172,12 @@ def categorize(text):
 def extract_ticker(text):
     m = TICKER_RE.search(text)
     return m.group(1) if m else None
+
+def title_key(title):
+    """مفتاح للعنوان: نفس الخبر لو نزل من أكثر من مصدر ما نرسله مرتين."""
+    t = (title or "").split(" | ")[0].lower()      # نشيل ذيل StockTitan مثل "| VTGN Stock News"
+    t = re.sub(r"[^a-z0-9]+", " ", t).strip()
+    return ("title:" + t[:120]) if t else ""
 
 def market_open(now=None):
     now = now or datetime.now(ET)
@@ -383,22 +396,33 @@ def price_status(cat, mv):
     return "", f"📈 السهم الحين {mv['pct']:+.1f}% ({lab}) بسعر ${mv['price']:.2f}"
 
 def check_news(st, first_run):
-    seen = st["seen"]
+    seen, recent = st["seen"], st["recent"]
+
+    def mark(uid, tkey):
+        now = time.time()
+        recent[uid] = now
+        if tkey:
+            recent[tkey] = now
+
     sent = lookups = 0
     for name, url in FEEDS.items():
         for e in get_entries(name, url)[:60]:
             uid = "news:" + (e.get("id") or e.get("link", ""))
-            if uid in seen:
+            tkey = title_key(e.get("title", ""))
+            if uid in seen or uid in recent or (tkey and tkey in recent):
                 continue
             text = e.get("title", "") + " " + re.sub("<[^>]+>", " ", e.get("summary", ""))
             cat = categorize(text)
+            if MUTE_WARNINGS and cat == WARN_CAT:
+                mark(uid, tkey)          # نتخطاه تماماً ولا نحفظه كخبر للسهم
+                continue
             tick = extract_ticker(text) if cat else None
             if tick and cat:
                 st["news"][tick] = {"t": e.get("title", ""), "l": e.get("link", ""),
                                     "ts": time.time(), "c": cat}
             if sent >= MAX_NEWS_PER_RUN and not first_run:
                 continue          # ما نعلّمه كمقروء، يجي بالتشغيل الجاي
-            seen.add(uid)
+            mark(uid, tkey)
             if first_run or not cat:
                 continue
             head, status = "", ""
@@ -420,11 +444,16 @@ def run_step(fn, *a):
         traceback.print_exc()
 
 if __name__ == "__main__":
+    # MODE: news = الأخبار بس | gainers = الارتفاعات (وقبل/بعد السوق) بس | all = الكل
+    mode = os.environ.get("MODE", "all").strip().lower() or "all"
+    print("MODE =", mode)
     first_run = not os.path.exists(STATE_FILE)
     st = load_state()
     if first_run:
         send("✅ النسخة الجديدة (V2) اشتغلت، التنبيهات بتوصلك هنا.")
-    run_step(check_news, st, first_run)
-    run_step(check_gainers, st, first_run)
-    run_step(check_extended, st)
+    if mode in ("news", "all"):
+        run_step(check_news, st, first_run)
+    if mode in ("gainers", "all"):
+        run_step(check_gainers, st, first_run)
+        run_step(check_extended, st)
     save_state(st)
