@@ -17,88 +17,72 @@ STATE_FILE = "seen2.json"
 ET = ZoneInfo("America/New_York")
 
 # ======================= الإعدادات (عدّل هنا) =======================
-# --- كتم التحذيرات (إفلاس / طرح أسهم / تجزئة عكسية) ---
-MUTE_WARNINGS = True       # True = ما يرسل تحذيرات الإفلاس والطرح. False = يرسلها
-
 # --- ارتفاع الأسهم أثناء السوق ---
-EARLY_LEVEL = 8            # تنبيه مبكر يبدأ من هذي النسبة (حط 0 لتعطيله)
-EARLY_MIN_RVOL = 3.0       # التنبيه المبكر يحتاج حجم نسبي أعلى
-FIRST_LEVEL = 20           # أول تنبيه عادي
-STEP = 10                  # 20 ثم 30 ثم 40 ...
-MIN_PRICE = 0.1
-MIN_VOLUME = 200_000
-MIN_RVOL = 2.0
+EARLY_LEVEL = 10           # تنبيه مبكر واحد من هذي النسبة (حط 0 لتعطيله)
+EARLY_MIN_RVOL = 5.0       # التنبيه المبكر يحتاج حجم نسبي أعلى
+FIRST_LEVEL = 20           # أول تنبيه
+STEP = 10                  # 20 ثم 30 ثم 40 ... لين 100
+BIG_STEP = 50              # فوق 100%: تنبيه كل 50 (150 ثم 200 ...)
+MIN_PRICE = 0.3
+MIN_VOLUME = 500_000
+MIN_RVOL = 3.0
 MIN_DOLLAR_VOLUME = 1_000_000
+MIN_STRENGTH = 3           # التقييم من 5: واحد واثنين ما ينرسل
+SMALL_CAP = 50_000_000     # تحذير إذا القيمة السوقية أقل
 MAX_GAINERS_PER_RUN = 12
 
-# --- قبل الفتح وبعد الإغلاق (للأسهم اللي طلع لها خبر) ---
-EXT_FIRST_LEVEL = 10
-EXT_STEP = 10
-EXT_MIN_DOLLAR_VOLUME = 150_000
+# --- قبل الفتح وبعد الإغلاق (كل الأسهم، بخبر أو بدون) ---
+EXT_FIRST_LEVEL = 20
+EXT_MIN_DOLLAR_VOLUME = 1_000_000
 MAX_EXT_SYMBOLS = 25
+EXT_MIN_BARS = 10          # لو الفوليوم غير متوفر: أقل عدد دقائق تداول عشان ينرسل
+EXT_SCAN_PAGES = 30        # كم صفحة (250 سهم) نفحص من السوق كله
 
-# --- الأخبار ---
-MAX_NEWS_PER_RUN = 40      # التشغيل صار كل ساعة، فرفعنا السقف
-MAX_PRICE_LOOKUPS = 20     # كم سهم نفحص سعره لكل تشغيل
-NOT_MOVED_PCT = 5          # تحت هذي النسبة نعتبر السهم "لسا ما تحرك"
+# --- التكرار داخل التشغيل الواحد ---
+LOOP_MINUTES = 20          # يظل يفحص هالمدة وقت السوق (0 = فحص واحد)
+LOOP_EVERY = 5             # كل كم دقيقة
+
 STALE_MINUTES = 90         # لو آخر سعر أقدم من كذا نعتبر السوق مسكر
 
+# كل فئة: (نقاط الخبر، الكلمات). الكلمة لازم تكون في عنوان الخبر نفسه
 CATEGORIES = {
-    "⚠️ تحذير: طرح أسهم/إفلاس": [
+    "⚠️ طرح أسهم/إفلاس": (0, [
         "bankruptcy", "chapter 11", "chapter 7", "delisting", "going concern",
         "public offering", "registered direct", "private placement", "at-the-market",
-        "underwritten offering", "proposed offering", "reverse stock split", "reverse split"],
-    "🤝 استحواذ/دمج": [
-        "acquisition", "acquire", "merger", "buyout", "takeover", "to be acquired",
-        "definitive agreement", "tender offer", "going private", "take private",
-        "strategic alternatives", "strategic review"],
-    "🏛 عقد حكومي": [
-        "government contract", "awarded contract", "contract award", "department of defense",
-        "u.s. army", "u.s. navy", "u.s. air force", "dod contract", "federal contract",
-        "pentagon", "darpa", "space force", "contract with u.s.", "contract with the u.s.",
-        "record contract", "task order", "department of war", "u.s. government contract",
-        "idiq", "multi-year contract", "purchase order", "department of homeland security",
-        "department of energy", "air force", "sbir", "nasa", "army", "navy",
-        "awarded a contract", "awarded a $", "awarded an order", "awarded a task order",
-        "awarded a purchase order", "awarded a multi", "awarded a prime", "awarded a sole",
-        "awarded a government", "awarded a u.s.", "awarded a delivery order"],
-    "💊 FDA/أدوية": [
-        "fda approv", "fda clearance", "fda grants", "fda cleared", "fast track",
-        "breakthrough therapy", "breakthrough device", "orphan drug", "phase 3", "phase 2",
-        "topline", "nda submission", "new drug application", "pdufa", "510(k)",
-        "premarket approval", "biologics license", "emergency use authorization",
-        "clinical hold", "primary endpoint"],
-    "💰 أرباح قوية": [
-        "raises guidance", "raised guidance", "raising guidance", "raises full-year",
-        "raises full year", "raises outlook", "raises fy", "record revenue", "record quarter",
-        "record earnings", "record results", "record sales", "beats estimates",
-        "beats expectations", "exceeds expectations", "above expectations", "earnings beat",
-        "preliminary results", "preliminary revenue"],
-    "📌 حدث مهم": [
-        "stock split", "uplist", "regains compliance", "regained compliance",
-        "special dividend", "share buyback", "stock repurchase", "share repurchase"],
-    "🤖 ذكاء اصطناعي": [
-        "ai partnership", "ai agreement", "ai contract", "ai collaboration",
-        "ai data center", "ai infrastructure", "ai supply", "ai deployment",
-        "ai order", "ai purchase", "ai licensing", "ai license",
-        "artificial intelligence partnership", "artificial intelligence agreement",
-        "artificial intelligence contract", "artificial intelligence collaboration",
-        "agentic ai", "generative ai partnership", "generative ai agreement",
-        "partnership with nvidia", "collaboration with nvidia", "nvidia inception",
-        "nvidia partner", "partnership with openai", "partnership with microsoft",
-        "partnership with google", "partnership with amazon", "gpu cluster",
-        "gpu supply", "gpu agreement", "launches ai", "unveils ai"],
-    "🤝 شراكة/عقد تجاري": [
-        "strategic partnership", "strategic collaboration", "supply agreement",
-        "master services agreement", "exclusive license", "exclusive licensing",
-        "licensing agreement", "license agreement", "distribution agreement",
-        "commercial agreement", "multi-year agreement", "binding agreement",
-        "definitive supply", "signs agreement", "enters into agreement",
-        "secures order", "secures contract", "receives order",
-        "receives purchase order", "framework agreement", "offtake agreement"],
+        "reverse stock split", "reverse split"]),
+    "🤝 استحواذ على الشركة": (2, [
+        "to be acquired", "acquired by", "merger agreement", "buyout", "take private",
+        "going private", "acquisition proposal", "unsolicited proposal", "tender offer"]),
+    "💊 دواء": (2, [
+        "fda approv", "approved by the fda", "approved by fda", "fda clearance",
+        "positive topline", "positive phase", "positive clinical", "positive pivotal",
+        "met primary endpoint", "meets primary endpoint", "met its primary endpoint",
+        "meets its primary endpoint"]),
+    "🏛 عقد حكومي": (2, [
+        "department of defense", "department of war", "pentagon", "darpa", "space force",
+        "u.s. army", "u.s. navy", "air force", "nasa", "homeland security",
+        "government contract", "federal contract"]),
+    "💰 أرباح": (1, [
+        "raises guidance", "raised guidance", "raises outlook", "raises full-year",
+        "record revenue", "record earnings", "beats estimates", "exceeds expectations"]),
+    "📝 عقد كبير": (1, [
+        "nvidia", "openai", "microsoft", "google", "amazon",
+        "supply agreement", "purchase order", "strategic partnership"]),
 }
+# شرط إلزامي: لازم وحدة من هذي الكلمات تكون معها في العنوان
+MUST = {
+    "🏛 عقد حكومي": r"award|contract|order|selects|selected",
+    "📝 عقد كبير": r"agreement|contract|order|partner|collaborat|deal",
+}
+# إذا وجدت في العنوان نتجاهل الخبر: خبر قديم أو ما يرفع السهم
+IGNORE_RE = re.compile(
+    r"terminat|reject|withdraw|postpone|delay|extend|extension|dutch auction|"
+    r"reminds|completes|completion|closing of|closes|first patient|webinar|conference|"
+    r"fail|did not|not meet|misses|submit|submission|seeks|pursue|enroll|dosing|initiat|"
+    r"investigational new drug|\bIND\b|clinical hold|complete response letter|"
+    r"to present|to report|to release|stock news today|why .{0,40}(stock|shares)", re.I)
 # كلمات قصيرة نطابقها كاملة فقط (عشان nasa ما تلقط nasal)
-STRICT = {"nasa", "army", "navy", "idiq", "sbir"}
+STRICT = {"nasa"}
 
 FEEDS = {
     "StockTitan": "https://www.stocktitan.net/rss",
@@ -119,7 +103,7 @@ def _build(words):
         parts.append("(?<!\\w)" + re.escape(w) + tail)
     return re.compile("|".join(parts), re.I)
 
-PATTERNS = {cat: _build(ws) for cat, ws in CATEGORIES.items()}
+PATTERNS = {cat: _build(ws) for cat, (_, ws) in CATEGORIES.items()}
 WARN_CAT = next(iter(CATEGORIES))
 TICKER_RE = re.compile(
     r"\(\s*(?i:NASDAQ|NYSE(?:\s*American|\s*Arca)?|NYSEAMERICAN|AMEX|OTC\w*)\s*[:\-]\s*"
@@ -156,18 +140,53 @@ def load_state():
         if isinstance(d, list):
             d = {"seen": d}
         return {"seen": set(d.get("seen", [])), "news": d.get("news", {}),
-                "recent": d.get("recent", {})}
+                "recent": d.get("recent", {}), "warn": d.get("warn", {})}
     except Exception:
-        return {"seen": set(), "news": {}, "recent": {}}
+        return {"seen": set(), "news": {}, "recent": {}, "warn": {}}
 
 def save_state(st):
     cutoff = time.time() - 72 * 3600
     news = {k: v for k, v in st["news"].items() if v.get("ts", 0) >= cutoff}
     recent = {k: v for k, v in st["recent"].items() if v >= cutoff}
-    json.dump({"seen": sorted(st["seen"])[-8000:], "news": news, "recent": recent},
+    json.dump({"seen": sorted(st["seen"])[-8000:], "news": news, "recent": recent,
+               "warn": {k: v for k, v in st.get("warn", {}).items()
+                        if v.get("ts", 0) >= time.time() - 14 * 86400}},
               open(STATE_FILE, "w"), ensure_ascii=False)
 
 # ------------------------- أدوات -------------------------
+def levels_upto(pct, first):
+    """المستويات اللي تعداها السهم: كل STEP لين 100، وبعدها كل BIG_STEP"""
+    out, l = [], first
+    while l <= pct:
+        out.append(l)
+        l = l + STEP if l < 100 else l + BIG_STEP
+    return out
+
+# تقريب: كم نسبة فوليوم اليوم المعتاد اللي تتداول لين هالدقيقة من الجلسة
+VOL_CURVE = [(0, .03), (5, .06), (15, .11), (30, .17), (60, .26), (120, .40),
+             (195, .53), (270, .67), (330, .80), (390, 1.0)]
+
+def day_fraction(now=None):
+    now = now or datetime.now(ET)
+    if not market_open(now):
+        return 1.0
+    m = now.hour * 60 + now.minute - (9 * 60 + 30)
+    for (a, fa), (b, fb) in zip(VOL_CURVE, VOL_CURVE[1:]):
+        if a <= m <= b:
+            return fa + (fb - fa) * (m - a) / (b - a)
+    return 1.0
+
+def ext_session(now=None):
+    now = now or datetime.now(ET)
+    t = now.hour * 60 + now.minute
+    if now.weekday() >= 5:
+        return None
+    if 4 * 60 <= t < 9 * 60 + 30:
+        return "pre"
+    if 16 * 60 <= t < 20 * 60:
+        return "post"
+    return None
+
 def fmt_num(n):
     n = n or 0
     for unit, d in (("B", 1e9), ("M", 1e6), ("K", 1e3)):
@@ -190,16 +209,21 @@ SPAM_RE = re.compile(
     r"bragar|kahn swick|faruqi|schall|gross law|johnson fistel|"
     r"encourages .{0,40}investors|reminds .{0,40}investors", re.I)
 
-def categorize(text):
-    if SPAM_RE.search(text):      # إعلانات مكاتب المحاماة ما تهمنا
+def categorize(title):
+    """نفحص عنوان الخبر فقط. يرجع الفئة أو None"""
+    if SPAM_RE.search(title):      # إعلانات مكاتب المحاماة ما تهمنا
+        return None
+    if PATTERNS[WARN_CAT].search(title):
+        return WARN_CAT
+    if IGNORE_RE.search(title):
         return None
     for cat, pat in PATTERNS.items():
-        if pat.search(text):
+        if pat.search(title) and (cat not in MUST or re.search(MUST[cat], title, re.I)):
             return cat
     return None
 
 def extract_ticker(text):
-    m = TICKER_RE.search(text)
+    m = TICKER_RE.search(text) or re.search(r"\|\s*([A-Z]{1,5}) Stock News", text)
     return m.group(1) if m else None
 
 def title_key(title):
@@ -242,7 +266,9 @@ def compute_move(rows, closes, now):
     dollar = sum(r[1] * (r[2] or 0) for r in bars)
     age = (now - dt).total_seconds() / 60
     return {"price": price, "pct": (price / ref - 1) * 100, "session": session,
-            "date": d.isoformat(), "dollar_vol": dollar, "age_min": age, "stale": age > STALE_MINUTES}
+            "date": d.isoformat(), "dollar_vol": dollar,
+            "bars": len({r[0] for r in bars}),
+            "high": max((r[1] for r in bars), default=price), "age_min": age, "stale": age > STALE_MINUTES}
 
 def get_move(sym):
     if yf is None:
@@ -261,24 +287,36 @@ def get_move(sym):
         print("move error", sym, e)
         return None
 
-def recent_news_line(sym, st):
+def risk_line(sym, st):
+    """الأسهم الحرة + تحذير لو فيه طرح أو تقسيم عكسي قريب"""
+    out = ""
+    try:
+        fl = (yf.Ticker(sym).info or {}).get("floatShares")
+        if fl:
+            out += f"الأسهم الحرة: {fmt_num(fl)}" + ("  🧨 قليلة" if fl < 10_000_000 else "") + "\n"
+    except Exception as e:
+        print("float error", sym, e)
+    w = st.get("warn", {}).get(sym)
+    if w:
+        out += f"⚠️ انتبه: {w['t']}\n"
+    return out
+
+def stock_news(sym, st):
+    """(نقاط الخبر، سطر الخبر). صفر = ما فيه خبر قوي خلال 24 ساعة"""
     n = st["news"].get(sym)
-    if n and time.time() - n.get("ts", 0) < 48 * 3600:
-        return f"📰 {n['t']}\n{n['l']}"
-    if yf is not None:
-        try:
-            items = yf.Ticker(sym).news or []
-            if items:
-                c = items[0].get("content") or items[0]
-                title = c.get("title")
-                link = (c.get("canonicalUrl") or {}).get("url") or c.get("link") or ""
-                if title:
-                    return f"📰 آخر خبر: {title}\n{link}".strip()
-        except Exception as e:
-            print("yf news error", sym, e)
-    return "📰 ما لقيت خبر واضح للسبب"
+    if n and time.time() - n.get("ts", 0) < 24 * 3600 and n.get("c") in CATEGORIES:
+        return CATEGORIES[n["c"]][0], f"{n['c']}\n📰 {n['t']}\n{n['l']}"
+    return 0, "🎯 مضاربة، بدون خبر قوي"
+
+RATING = {3: "⭐⭐⭐ متوسط", 4: "⭐⭐⭐⭐ عالي", 5: "⭐⭐⭐⭐⭐ عالي جداً"}
 
 # ------------------------- ارتفاع الأسهم أثناء السوق -------------------------
+def strength(rvol, dollar, price, high, news_pts):
+    """تقييم السهم من 1 إلى 5. أقل من 3 ما ينرسل. الخمسة تحتاج خبر."""
+    pts = (int(rvol >= 3) + int(rvol >= 10) + int(dollar >= 5_000_000)
+           + int(bool(high) and price >= high * 0.9) + news_pts)
+    return max(1, min(5, pts))
+
 def check_gainers(st, first_run):
     seen = st["seen"]
     silent = first_run and not market_open()   # أول تشغيل والسوق مسكر: نسجل بدون تنبيه
@@ -290,11 +328,12 @@ def check_gainers(st, first_run):
             yf.EquityQuery("gt", ["intradayprice", MIN_PRICE]),
             yf.EquityQuery("gt", ["dayvolume", MIN_VOLUME]),
         ])
-        res = yf.screen(q, sortField="percentchange", sortAsc=False, size=100)
+        res = yf.screen(q, sortField="percentchange", sortAsc=False, size=250)
     except Exception as e:
         print("gainers error:", e)
         return
     sent = 0
+    frac = day_fraction()
     for s in res.get("quotes", []):
         sym = s["symbol"]
         name = s.get("shortName", "") or ""
@@ -309,7 +348,9 @@ def check_gainers(st, first_run):
         rt = s.get("regularMarketTime")
         day = (datetime.fromtimestamp(rt, ET).strftime("%Y-%m-%d") if rt
                else datetime.now(ET).strftime("%Y-%m-%d"))
-        rvol = (vol / avg) if avg else 0
+        if day != datetime.now(ET).strftime("%Y-%m-%d"):
+            continue                       # بيانات جلسة قديمة
+        rvol = (vol / avg / frac) if avg else 0
         dollar = price * vol
         gap = ((opn - prev) / prev * 100) if prev and opn else 0
         if dollar < MIN_DOLLAR_VOLUME or vol < MIN_VOLUME:
@@ -325,12 +366,18 @@ def check_gainers(st, first_run):
                 f"الحجم: {fmt_num(vol)} | الحجم النسبي: {rvol:.1f}x\n"
                 f"قيمة التداول: ${fmt_num(dollar)}  {flow}{size_line}")
         link = f"https://finance.yahoo.com/quote/{sym}"
+        news_pts, news_line = stock_news(sym, st)
+        power = strength(rvol, dollar, price, s.get("regularMarketDayHigh") or 0, news_pts)
+        if power < MIN_STRENGTH:
+            continue
 
         if pct >= FIRST_LEVEL:
             if MIN_RVOL and rvol < MIN_RVOL:
                 continue
-            level = FIRST_LEVEL + int((pct - FIRST_LEVEL) // STEP) * STEP
-            keys = [f"gain:{day}:{sym}:{l}" for l in range(FIRST_LEVEL, level + 1, STEP)]
+            warn = "⚠️ قيمة سوقية صغيرة\n" if 0 < mcap < SMALL_CAP else ""
+            lv = levels_upto(pct, FIRST_LEVEL)
+            level = lv[-1]
+            keys = [f"gain:{day}:{sym}:{l}" for l in lv]
             if keys[-1] in seen:
                 continue
             if not silent and sent >= MAX_GAINERS_PER_RUN:
@@ -339,11 +386,11 @@ def check_gainers(st, first_run):
             seen.add(f"early:{day}:{sym}")
             if silent:
                 continue
-            send(f"🚀 {sym} تعدى +{level}%  (الحين {pct:.1f}%)\n{body}\n"
-                 f"{recent_news_line(sym, st)}\n{link}")
+            send(f"🚀 {sym} تعدى +{level}%  (الحين {pct:.1f}%)\n{RATING[power]}\n{body}\n{warn}{risk_line(sym, st)}"
+                 f"{news_line}\n{link}")
             sent += 1
         elif EARLY_LEVEL and pct >= EARLY_LEVEL:
-            if rvol < EARLY_MIN_RVOL:
+            if rvol < (MIN_RVOL if news_pts else EARLY_MIN_RVOL):
                 continue
             key = f"early:{day}:{sym}"
             if key in seen:
@@ -353,34 +400,77 @@ def check_gainers(st, first_run):
             seen.add(key)
             if silent:
                 continue
-            send(f"⚡ مبكر: {sym} +{pct:.1f}%  (لسا تحت {FIRST_LEVEL}%)\n{body}\n"
-                 f"{recent_news_line(sym, st)}\n{link}")
+            send(f"⚡ مبكر: {sym} +{pct:.1f}%  (لسا تحت {FIRST_LEVEL}%)\n{RATING[power]}\n{body}\n{risk_line(sym, st)}"
+                 f"{news_line}\n{link}")
             sent += 1
 
 # ------------------------- قبل الفتح / بعد الإغلاق -------------------------
+def scan_extended(session):
+    """يمر على السوق كله ويرجع الأسهم الصاعدة بالفترة الممتدة، بخبر أو بدون."""
+    field = "preMarketChangePercent" if session == "pre" else "postMarketChangePercent"
+    found, have_field, total = {}, 0, 0
+    q = yf.EquityQuery("and", [
+        yf.EquityQuery("eq", ["region", "us"]),
+        yf.EquityQuery("is-in", ["exchange", "NMS", "NGM", "NCM", "NYQ", "ASE"]),
+        yf.EquityQuery("gt", ["intradayprice", MIN_PRICE / 2]),
+    ])
+    for page in range(EXT_SCAN_PAGES):
+        try:
+            quotes = yf.screen(q, sortField="dayvolume", sortAsc=False,
+                               size=250, offset=page * 250).get("quotes", [])
+        except Exception as e:
+            print("ext scan error, page", page, e)
+            break
+        for x in quotes:
+            total += 1
+            pct = x.get(field)
+            if pct is None:
+                continue
+            have_field += 1
+            if pct >= EXT_FIRST_LEVEL and not is_junk(x["symbol"], x.get("shortName") or ""):
+                found[x["symbol"]] = pct
+        if len(quotes) < 250:
+            break
+        time.sleep(0.3)
+    print(f"EXT SCAN {session}: stocks={total} with_field={have_field} found={len(found)}")
+    return sorted(found, key=lambda k: -found[k])[:MAX_EXT_SYMBOLS]
+
 def check_extended(st):
-    now = datetime.now(ET)
-    if now.weekday() >= 5 or market_open(now):
+    session = ext_session()
+    if not session:
         return
     cutoff = time.time() - 20 * 3600
-    syms = [k for k, v in sorted(st["news"].items(), key=lambda kv: -kv[1].get("ts", 0))
-            if v.get("ts", 0) >= cutoff][:MAX_EXT_SYMBOLS]
+    syms = []
+    try:
+        syms = scan_extended(session)
+    except Exception as e:
+        print("ext scan failed:", e)
+    syms += [k for k, v in sorted(st["news"].items(), key=lambda kv: -kv[1].get("ts", 0))
+             if v.get("ts", 0) >= cutoff and k not in syms][:MAX_EXT_SYMBOLS]
     for sym in syms:
         mv = get_move(sym)
-        if not mv or mv["stale"] or mv["session"] == "regular":
+        if not mv or mv["stale"] or mv["session"] != session:
             continue
-        if mv["pct"] < EXT_FIRST_LEVEL or mv["dollar_vol"] < EXT_MIN_DOLLAR_VOLUME:
+        if mv["pct"] < EXT_FIRST_LEVEL or mv["price"] < MIN_PRICE or not liquid(mv, EXT_MIN_DOLLAR_VOLUME):
             continue
-        level = EXT_FIRST_LEVEL + int((mv["pct"] - EXT_FIRST_LEVEL) // EXT_STEP) * EXT_STEP
-        keys = [f"ext:{mv['date']}:{mv['session']}:{sym}:{l}"
-                for l in range(EXT_FIRST_LEVEL, level + 1, EXT_STEP)]
+        # قبل الفتح نستخدم نفس مفاتيح وقت السوق، عشان ما يتكرر نفس التنبيه بعد الفتح
+        kind = "gain" if session == "pre" else "post"
+        keys = [f"{kind}:{mv['date']}:{sym}:{l}" for l in levels_upto(mv["pct"], EXT_FIRST_LEVEL)]
+        news_pts, news_line = stock_news(sym, st)
+        power = max(1, min(5, 1 + int(mv["bars"] >= 30)
+                           + int(mv["bars"] >= 60 or mv["dollar_vol"] >= 5_000_000)
+                           + int(mv["price"] >= mv["high"] * 0.9) + news_pts))
+        if power < MIN_STRENGTH:
+            continue
         if keys[-1] in st["seen"]:
             continue
         st["seen"].update(keys)
-        n = st["news"][sym]
-        send(f"🌙 {SESSION_LABEL[mv['session']]}: {sym} {mv['pct']:+.1f}%\n"
-             f"السعر: ${mv['price']:.2f} | قيمة التداول بهذي الفترة: ${fmt_num(mv['dollar_vol'])}\n"
-             f"📰 {n['t']}\n{n['l']}\nhttps://finance.yahoo.com/quote/{sym}")
+        st["seen"].add(f"early:{mv['date']}:{sym}")
+        vol = (f"قيمة التداول بهذي الفترة: ${fmt_num(mv['dollar_vol'])}" if mv["dollar_vol"] > 0
+               else "الفوليوم غير متوفر، تأكد منه")
+        send(f"🌙 {SESSION_LABEL[mv['session']]}: {sym} {mv['pct']:+.1f}%\n{RATING[power]}\n"
+             f"السعر: ${mv['price']:.2f} | {vol}\n{risk_line(sym, st)}"
+             f"{news_line}\nhttps://finance.yahoo.com/quote/{sym}")
 
 # ------------------------- الأخبار -------------------------
 def scrape_links(page_url):
@@ -412,58 +502,42 @@ def get_entries(name, url):
             print(name, "HTML error:", ex)
     return entries
 
-def price_status(cat, mv):
-    if not mv:
-        return "", ""
-    lab = SESSION_LABEL[mv["session"]]
-    if mv["stale"]:
-        return "", (f"🕒 السوق مسكر الحين. آخر حركة للسهم {mv['pct']:+.1f}% ({lab}) "
-                    f"بسعر ${mv['price']:.2f}")
-    if cat != WARN_CAT and mv["pct"] < NOT_MOVED_PCT:
-        return "⚡ خبر جديد والسهم لسا ما تحرك\n", (
-            f"السهم الحين {mv['pct']:+.1f}% ({lab}) بسعر ${mv['price']:.2f}")
-    return "", f"📈 السهم الحين {mv['pct']:+.1f}% ({lab}) بسعر ${mv['price']:.2f}"
+def liquid(mv, min_dollar):
+    """ياهو غالباً ما يعطي فوليوم قبل الفتح وبعد الإغلاق، فنستخدم عدد دقائق التداول بداله."""
+    if mv["dollar_vol"] > 0:
+        return mv["dollar_vol"] >= min_dollar
+    return mv["bars"] >= EXT_MIN_BARS
 
-def check_news(st, first_run):
-    seen, recent = st["seen"], st["recent"]
-
-    def mark(uid, tkey):
-        now = time.time()
-        recent[uid] = now
-        if tkey:
-            recent[tkey] = now
-
-    sent = lookups = 0
+def check_news(st):
+    """يجمع الأخبار القوية ويحفظها للسهم. ما يرسل شي: الخبر يطلع داخل تنبيه السهم نفسه."""
+    recent = st["recent"]
+    saved = 0
     for name, url in FEEDS.items():
-        for e in get_entries(name, url)[:60]:
+        for e in get_entries(name, url)[:100]:
+            title = e.get("title", "")
             uid = "news:" + (e.get("id") or e.get("link", ""))
-            tkey = title_key(e.get("title", ""))
-            if uid in seen or uid in recent or (tkey and tkey in recent):
+            tkey = title_key(title)
+            if uid in recent or uid in st["seen"] or (tkey and tkey in recent):
                 continue
-            text = e.get("title", "") + " " + re.sub("<[^>]+>", " ", e.get("summary", ""))
-            cat = categorize(text)
-            if MUTE_WARNINGS and cat == WARN_CAT:
-                mark(uid, tkey)          # نتخطاه تماماً ولا نحفظه كخبر للسهم
+            recent[uid] = time.time()
+            if tkey:
+                recent[tkey] = time.time()
+            cat = categorize(title)
+            tick = extract_ticker(title + " " + re.sub("<[^>]+>", " ", e.get("summary", ""))) if cat else None
+            if not tick:
                 continue
-            tick = extract_ticker(text) if cat else None
-            if tick and cat:
-                st["news"][tick] = {"t": e.get("title", ""), "l": e.get("link", ""),
-                                    "ts": time.time(), "c": cat}
-            if sent >= MAX_NEWS_PER_RUN and not first_run:
-                continue          # ما نعلّمه كمقروء، يجي بالتشغيل الجاي
-            mark(uid, tkey)
-            if first_run or not cat:
+            item = {"t": title, "l": e.get("link", ""), "ts": time.time(), "c": cat}
+            if cat == WARN_CAT:
+                st["warn"][tick] = item
                 continue
-            head, status = "", ""
-            if tick and lookups < MAX_PRICE_LOOKUPS:
-                lookups += 1
-                head, status = price_status(cat, get_move(tick))
-            tick_tag = f" [{tick}]" if tick else ""
-            msg = f"{head}{cat}{tick_tag}\n{e.get('title')}\n📰 {name}\n{e.get('link')}"
-            if status:
-                msg += f"\n{status}"
-            send(msg)
-            sent += 1
+            old = st["news"].get(tick)
+            # ما نبدّل خبر قوي حديث بخبر أضعف منه
+            if (old and time.time() - old["ts"] < 24 * 3600 and old.get("c") in CATEGORIES
+                    and CATEGORIES[old["c"]][0] > CATEGORIES[cat][0]):
+                continue
+            st["news"][tick] = item
+            saved += 1
+    print("NEWS saved:", saved)
 
 def run_step(fn, *a):
     try:
@@ -480,9 +554,15 @@ if __name__ == "__main__":
     st = load_state()
     if first_run:
         send("✅ النسخة الجديدة (V2) اشتغلت، التنبيهات بتوصلك هنا.")
-    if mode in ("news", "all"):
-        run_step(check_news, st, first_run)
-    if mode in ("gainers", "all"):
-        run_step(check_gainers, st, first_run)
-        run_step(check_extended, st)
-    save_state(st)
+    start = time.time()
+    while True:
+        run_step(check_news, st)
+        if mode in ("gainers", "all"):
+            run_step(check_gainers, st, first_run)
+            run_step(check_extended, st)
+        save_state(st)
+        left = LOOP_MINUTES * 60 - (time.time() - start)
+        if (mode == "news" or left < LOOP_EVERY * 60
+                or not (market_open() or ext_session())):
+            break
+        time.sleep(LOOP_EVERY * 60)
